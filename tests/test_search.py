@@ -2,6 +2,7 @@ import asyncio
 from unittest.mock import AsyncMock, Mock
 
 from app import main
+from app.embeddings import EmbeddingModel
 from app.schemas import SearchRequest
 
 
@@ -41,8 +42,8 @@ def test_search_returns_results_from_vector_store(monkeypatch):
             },
         ],
     }
-    embeddings_mock.assert_awaited_once_with([question])
-    search_mock.assert_called_once_with([0.1, 0.2], limit=3)
+    embeddings_mock.assert_awaited_once_with([question], model=EmbeddingModel.SMALL)
+    search_mock.assert_called_once_with([0.1, 0.2], limit=3, model=EmbeddingModel.SMALL)
 
 
 def test_search_returns_empty_results_when_nothing_matches(monkeypatch):
@@ -55,8 +56,8 @@ def test_search_returns_empty_results_when_nothing_matches(monkeypatch):
     response = asyncio.run(main.search(SearchRequest(question=question)))
 
     assert response == {"question": question, "results": []}
-    embeddings_mock.assert_awaited_once_with([question])
-    search_mock.assert_called_once_with([0.3, 0.4], limit=5)
+    embeddings_mock.assert_awaited_once_with([question], model=EmbeddingModel.SMALL)
+    search_mock.assert_called_once_with([0.3, 0.4], limit=5, model=EmbeddingModel.SMALL)
 
 
 def test_keyword_search_returns_results_without_creating_embeddings(monkeypatch):
@@ -86,7 +87,7 @@ def test_keyword_search_returns_results_without_creating_embeddings(monkeypatch)
             }
         ],
     }
-    search_mock.assert_called_once_with(question, limit=3)
+    search_mock.assert_called_once_with(question, limit=3, model=EmbeddingModel.SMALL)
     embeddings_mock.assert_not_awaited()
 
 
@@ -117,5 +118,7 @@ def test_hybrid_search_embeds_question_and_returns_fused_results(monkeypatch):
             }
         ],
     }
-    embeddings_mock.assert_awaited_once_with([question])
-    search_mock.assert_called_once_with([0.1, 0.2], question, limit=3)
+    embeddings_mock.assert_awaited_once_with([question], model=EmbeddingModel.SMALL)
+    search_mock.assert_called_once_with(
+        [0.1, 0.2], question, limit=3, model=EmbeddingModel.SMALL
+    )

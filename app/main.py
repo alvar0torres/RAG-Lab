@@ -1,11 +1,11 @@
 import logging
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from openai import OpenAIError
 
 from app.document_processing import extract_pdf_data
+from app.embeddings import EmbeddingModel, create_embeddings
 from app.embedding_map import build_embedding_map
-from app.embeddings import create_embeddings
 from app.generation import generate_answer
 from app.reranker import RerankerProviderError, rerank_sources
 from app.vector_store import (
@@ -159,7 +159,7 @@ async def index_chunks(request: IndexChunksRequest):
     chunks = [chunk.model_dump() for chunk in request.chunks]
     texts = [chunk["text"] for chunk in chunks]
 
-    embeddings = await create_embeddings(texts)
+    embeddings = await create_embeddings(texts, model=request.embedding_model)
     store_chunks(chunks, embeddings)
 
     return {"indexed_count": len(chunks)}
@@ -297,7 +297,10 @@ async def ask(request: AskRequest):
 
 
 @app.post("/documents/ingest")
-async def ingest_pdf(file: UploadFile = File(...)):
+async def ingest_pdf(
+    file: UploadFile = File(...),
+    embedding_model: EmbeddingModel = Form(EmbeddingModel.SMALL),
+):
     filename, pages = await extract_pdf_data(file)
 
     # Add source details to every chunk before storing it.
@@ -323,7 +326,10 @@ async def ingest_pdf(file: UploadFile = File(...)):
     embeddings: list[list[float]] = []
     for batch_start in range(0, len(chunks), 100):
         batch = chunks[batch_start : batch_start + 100]
-        batch_embeddings = await create_embeddings([chunk["text"] for chunk in batch])
+        batch_embeddings = await create_embeddings(
+            [chunk["text"] for chunk in batch],
+            model=embedding_model,
+        )
         embeddings.extend(batch_embeddings)
 
     delete_document_chunks(filename)

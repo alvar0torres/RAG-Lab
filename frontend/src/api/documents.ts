@@ -6,13 +6,21 @@ export type Extraction = {
   chunk_count: number
   pages: Page[]
 }
+export const EMBEDDING_MODELS = {
+  small: 'text-embedding-3-small',
+  large: 'text-embedding-3-large',
+} as const
+export type EmbeddingModel = typeof EMBEDDING_MODELS[keyof typeof EMBEDDING_MODELS]
 type Ingestion = { indexed_count: number }
 export type IndexedDocument = { filename: string; chunk_count: number; page_count: number }
 export type IndexedChunk = Chunk & { file_name: string; page_number: number }
 
-async function uploadPdf<T>(path: string, file: File): Promise<T> {
+async function uploadPdf<T>(path: string, file: File, fields?: Record<string, string>): Promise<T> {
   const body = new FormData()
   body.append('file', file)
+  for (const [name, value] of Object.entries(fields ?? {})) {
+    body.append(name, value)
+  }
   let response: Response
   try {
     response = await fetch(`/api${path}`, { method: 'POST', body })
@@ -35,8 +43,8 @@ export function extractDocument(file: File) {
   return uploadPdf<Extraction>('/documents/extract', file)
 }
 
-export function ingestDocument(file: File) {
-  return uploadPdf<Ingestion>('/documents/ingest', file)
+export function ingestDocument(file: File, embeddingModel: EmbeddingModel) {
+  return uploadPdf<Ingestion>('/documents/ingest', file, { embedding_model: embeddingModel })
 }
 
 async function getDocuments<T>(path: string, signal: AbortSignal): Promise<T> {

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { extractDocument, ingestDocument } from '../../api/documents'
+import { EMBEDDING_MODELS, extractDocument, ingestDocument } from '../../api/documents'
 import DocumentsPage from './DocumentsPage'
 
-vi.mock('../../api/documents', () => ({
+vi.mock('../../api/documents', async () => ({
+  ...(await vi.importActual<typeof import('../../api/documents')>('../../api/documents')),
   extractDocument: vi.fn(),
   ingestDocument: vi.fn(),
 }))
@@ -40,7 +41,7 @@ describe('DocumentsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Index document' }))
     expect(await screen.findByText('Successfully indexed 1 chunk.')).toBeTruthy()
-    expect(ingestDocument).toHaveBeenCalledWith(file)
+    expect(ingestDocument).toHaveBeenCalledWith(file, EMBEDDING_MODELS.small)
   })
 
   it('rejects non-PDF files without making an API call', () => {
@@ -75,5 +76,20 @@ describe('DocumentsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Index document' }))
     expect(await screen.findByText('Successfully indexed 1 chunk.')).toBeTruthy()
     expect(ingestDocument).toHaveBeenCalledTimes(2)
+  })
+
+  it('passes the selected embedding model when indexing', async () => {
+    vi.mocked(extractDocument).mockResolvedValue(preview)
+    vi.mocked(ingestDocument).mockResolvedValue({ indexed_count: 1 })
+    render(<DocumentsPage />)
+
+    const file = chooseFile('document.pdf')
+    await screen.findByText('A chunk of text')
+    fireEvent.click(screen.getByLabelText('Embedding model'))
+    fireEvent.click(screen.getByRole('option', { name: 'OpenAI Large' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Index document' }))
+
+    await screen.findByText('Successfully indexed 1 chunk.')
+    expect(ingestDocument).toHaveBeenCalledWith(file, EMBEDDING_MODELS.large)
   })
 })

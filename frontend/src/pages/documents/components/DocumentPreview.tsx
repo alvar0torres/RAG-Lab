@@ -1,4 +1,6 @@
-import type { Extraction } from '../../../api/documents'
+import { useState } from 'react'
+import { EMBEDDING_MODELS } from '../../../api/documents'
+import type { EmbeddingModel, Extraction } from '../../../api/documents'
 import SectionHeading from './SectionHeading'
 import styles from '../DocumentsPage.module.css'
 
@@ -9,10 +11,26 @@ type Props = {
   status: DocumentStatus
   error: string
   indexedCount: number | null
+  embeddingModel: EmbeddingModel
+  onEmbeddingModelChange: (model: EmbeddingModel) => void
   onIndex: () => void
 }
 
-function DocumentPreview({ preview, status, error, indexedCount, onIndex }: Props) {
+const embeddingModels: { value: EmbeddingModel; label: string }[] = [
+  { value: EMBEDDING_MODELS.small, label: 'OpenAI Small' },
+  { value: EMBEDDING_MODELS.large, label: 'OpenAI Large' },
+]
+
+function DocumentPreview({
+  preview,
+  status,
+  error,
+  indexedCount,
+  embeddingModel,
+  onEmbeddingModelChange,
+  onIndex,
+}: Props) {
+  const [modelMenuOpen, setModelMenuOpen] = useState(false)
   const chunks = preview?.pages.flatMap((page) =>
     page.chunks.map((chunk) => ({ ...chunk, page: page.page_number })),
   ) ?? []
@@ -37,6 +55,39 @@ function DocumentPreview({ preview, status, error, indexedCount, onIndex }: Prop
             </div>
             <div className={styles['document-actions']}>
               <span className={styles['preview-badge']}>{indexedCount !== null ? 'Indexed' : 'Preview ready'}</span>
+              <div className={styles['model-select']}>
+                <span>Embedding model</span>
+                <button
+                  type="button"
+                  className={styles['model-trigger']}
+                  aria-label="Embedding model"
+                  aria-haspopup="listbox"
+                  aria-expanded={modelMenuOpen}
+                  onClick={() => setModelMenuOpen((open) => !open)}
+                  disabled={status !== 'idle' || indexedCount !== null}
+                >
+                  {embeddingModels.find((model) => model.value === embeddingModel)?.label} <span aria-hidden="true" />
+                </button>
+                {modelMenuOpen && (
+                  <div className={styles['model-menu']} role="listbox" aria-label="Embedding models">
+                    {embeddingModels.map((model) => (
+                      <button
+                        key={model.value}
+                        type="button"
+                        role="option"
+                        aria-selected={embeddingModel === model.value}
+                        className={styles['model-option']}
+                        onClick={() => {
+                          onEmbeddingModelChange(model.value)
+                          setModelMenuOpen(false)
+                        }}
+                      >
+                        {model.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button className={styles['index-button']} type="button" onClick={onIndex} disabled={status !== 'idle' || preview.chunk_count === 0 || indexedCount !== null}>
                 {status === 'indexing' ? 'Indexing…' : indexedCount !== null ? 'Indexed' : 'Index document'} <span aria-hidden="true">↗</span>
               </button>

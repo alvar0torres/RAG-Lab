@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { extractDocument, ingestDocument } from '../../api/documents'
-import type { Extraction } from '../../api/documents'
+import { EMBEDDING_MODELS, extractDocument, ingestDocument } from '../../api/documents'
+import type { EmbeddingModel, Extraction } from '../../api/documents'
 import DocumentDropzone from './components/DocumentDropzone'
 import DocumentPreview from './components/DocumentPreview'
 import type { DocumentStatus } from './components/DocumentPreview'
@@ -12,6 +12,7 @@ function DocumentsPage() {
   const [status, setStatus] = useState<DocumentStatus>('idle')
   const [error, setError] = useState('')
   const [indexedCount, setIndexedCount] = useState<number | null>(null)
+  const [embeddingModel, setEmbeddingModel] = useState<EmbeddingModel>(EMBEDDING_MODELS.small)
 
   async function selectFile(selected: File) {
     setError('')
@@ -38,7 +39,7 @@ function DocumentsPage() {
     setError('')
     setStatus('indexing')
     try {
-      const result = await ingestDocument(file)
+      const result = await ingestDocument(file, embeddingModel)
       setIndexedCount(result.indexed_count)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not index this PDF.')
@@ -55,7 +56,15 @@ function DocumentsPage() {
         <div className={styles['heading-icon']} aria-hidden="true">✳</div>
       </div>
       <DocumentDropzone busy={status !== 'idle'} onSelect={(selected) => void selectFile(selected)} onError={setError} />
-      <DocumentPreview preview={preview} status={status} error={error} indexedCount={indexedCount} onIndex={() => void indexDocument()} />
+      <DocumentPreview
+        preview={preview}
+        status={status}
+        error={error}
+        indexedCount={indexedCount}
+        embeddingModel={embeddingModel}
+        onEmbeddingModelChange={setEmbeddingModel}
+        onIndex={() => void indexDocument()}
+      />
       <footer className={styles['page-footer']}><span>RAG-LAB <span> / </span> DOCUMENTS</span></footer>
     </div>
   )

@@ -6,7 +6,7 @@ A learning project that demonstrates a Retrieval-Augmented Generation (RAG) API 
 
 1. Upload a PDF for extraction or ingestion.
 2. Extract text page by page and split it into overlapping chunks using LangChain's recursive character splitter.
-3. Generate embeddings with OpenAI's `text-embedding-3-small` model and store them in Qdrant.
+3. Generate embeddings with a selected OpenAI `text-embedding-3-small` or `text-embedding-3-large` model and store them in Qdrant. Both models use 1,536 dimensions so they fit the current collection.
 4. Combine dense and BM25 retrieval with Qdrant's RRF, then rerank the candidates with Cohere. For chat follow-ups, the current question and up to six previous messages are used as retrieval context.
 5. Pass the top-ranked chunks to `gpt-4o-mini` and map its source IDs back to document citations.
 
@@ -72,7 +72,7 @@ Open the URL printed by Vite (normally `http://localhost:5173`). The development
 | `GET` | `/documents/map` | Project indexed embeddings into 3D and cluster them for visualization. |
 | `GET` | `/documents/chunks?filename=example.pdf` | Retrieve indexed chunks for a filename. |
 | `POST` | `/documents/extract` | Extract page text and chunks from an uploaded PDF without indexing it. |
-| `POST` | `/documents/ingest` | Extract a PDF, create embeddings, and replace indexed chunks with the same filename. |
+| `POST` | `/documents/ingest` | Extract a PDF, create embeddings with the selected OpenAI model, and replace indexed chunks with the same filename. |
 | `POST` | `/documents/index` | Create embeddings and index supplied chunks. |
 | `POST` | `/search` | Return the top matching chunks for a question. |
 | `POST` | `/search/keyword` | Return the top matching chunks using Qdrant's BM25 text search. |

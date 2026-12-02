@@ -1,17 +1,29 @@
+from enum import Enum
+
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
 load_dotenv()
 
 client = AsyncOpenAI()
+EMBEDDING_DIMENSIONS = 1536
 
 
-async def create_embeddings(texts: list[str]) -> list[list[float]]:
+class EmbeddingModel(str, Enum):
+    SMALL = "text-embedding-3-small"
+    LARGE = "text-embedding-3-large"
+
+
+async def create_embeddings(
+    texts: list[str],
+    model: EmbeddingModel = EmbeddingModel.SMALL,
+) -> list[list[float]]:
     if not texts:
         return []
 
     response = await client.embeddings.create(
-        model="text-embedding-3-small",
+        model=model,
+        dimensions=EMBEDDING_DIMENSIONS,
         input=texts,
     )
 

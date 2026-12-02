@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Literal, TypedDict
 
+from app.embeddings import EmbeddingModel
 
 class ChunkInput(BaseModel):
     text: str = Field(min_length=1)
@@ -11,6 +12,7 @@ class ChunkInput(BaseModel):
 
 class IndexChunksRequest(BaseModel):
     chunks: list[ChunkInput] = Field(min_length=1, max_length=100)
+    embedding_model: EmbeddingModel = EmbeddingModel.SMALL
 
 
 class EmbeddingRequest(BaseModel):

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app import main
+from app.embeddings import EmbeddingModel
 
 client = TestClient(main.app)
 
@@ -32,7 +33,7 @@ def test_ingest_pdf_embeds_and_stores_chunks(monkeypatch):
 
     call_order = []
     delete_mock = Mock(side_effect=lambda filename: call_order.append("delete"))
-    store_mock = Mock(side_effect=lambda chunks, vectors: call_order.append("store"))
+    store_mock = Mock(side_effect=lambda chunks, vectors, **kwargs: call_order.append("store"))
 
     monkeypatch.setattr(main, "extract_pdf_data", extract_mock)
     monkeypatch.setattr(main, "create_embeddings", embeddings_mock)
@@ -68,7 +69,8 @@ def test_ingest_pdf_embeds_and_stores_chunks(monkeypatch):
     }
 
     embeddings_mock.assert_awaited_once_with(
-        ["Logs are kept for 30 days.", "Backups are encrypted."]
+        ["Logs are kept for 30 days.", "Backups are encrypted."],
+        model=EmbeddingModel.SMALL,
     )
     delete_mock.assert_called_once_with("demo.pdf")
     store_mock.assert_called_once_with(expected_chunks, embeddings)
@@ -137,14 +139,40 @@ def test_ingestion_batches_embeddings_in_groups_of_100(monkeypatch):
     assert response.json()["indexed_count"] == 101
 
     assert embeddings_mock.await_args_list == [
-        call([f"Chunk {i}" for i in range(1, 101)]),
-        call(["Chunk 101"]),
+        call([f"Chunk {i}" for i in range(1, 101)], model=EmbeddingModel.SMALL),
+        call(["Chunk 101"], model=EmbeddingModel.SMALL),
     ]
 
     store_mock.assert_called_once()
     stored_chunks, stored_embeddings = store_mock.call_args.args
     assert len(stored_chunks) == 101
     assert stored_embeddings == first_batch_vectors + last_batch_vector
+
+
+def test_ingest_pdf_uses_selected_embedding_model(monkeypatch):
+    pages = [
+        {
+            "page_number": 1,
+            "text": "Some text.",
+            "chunks": [{"chunk_index": 1, "text": "Some text."}],
+        }
+    ]
+    embeddings_mock = AsyncMock(return_value=[[0.1, 0.2]])
+    monkeypatch.setattr(main, "extract_pdf_data", AsyncMock(return_value=("large.pdf", pages)))
+    monkeypatch.setattr(main, "create_embeddings", embeddings_mock)
+    monkeypatch.setattr(main, "delete_document_chunks", Mock())
+    monkeypatch.setattr(main, "store_chunks", Mock())
+
+    response = client.post(
+        "/documents/ingest",
+        files={"file": ("large.pdf", b"fake PDF content", "application/pdf")},
+        data={"embedding_model": "text-embedding-3-large"},
+    )
+
+    assert response.status_code == 200
+    embeddings_mock.assert_awaited_once_with(
+        ["Some text."], model=EmbeddingModel.LARGE
+    )
 
 
 def test_embedding_failure_does_not_delete_or_store_chunks(monkeypatch):
@@ -172,6 +200,8 @@ def test_embedding_failure_does_not_delete_or_store_chunks(monkeypatch):
             files={"file": ("fail.pdf", b"fake PDF content", "application/pdf")},
         )
 
-    embeddings_mock.assert_awaited_once_with(["Some text."])
+    embeddings_mock.assert_awaited_once_with(
+        ["Some text."], model=EmbeddingModel.SMALL
+    )
     delete_mock.assert_not_called()
     store_mock.assert_not_called()
